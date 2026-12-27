@@ -92,6 +92,14 @@ The Shell routes each call to the iframe via `postMessage`; whatever your
 handler returns is handed back to the AI as the tool output. That's the entire
 contract — copy `naia-panel.js`, register handlers, done.
 
+`naia-panel.js` also works inside opaque sandboxed web iframes (`e.origin === "null"`)
+and exposes `NaiaPanel.onLocale((locale) => ...)` to react to host
+`{ type: "naia-app:locale", locale }` messages (see `naia-shell/docs/app-store-protocol.md`).
+
+## Community Third-Party Panels
+
+- **[Yeoul Madi 3D Studio](https://github.com/ludex-lab/yeoul-naia-supporter)** (`lab.ludex.yeoul-madi-studio`, Apache-2.0) — 100% offline WebGL 3D diorama studio panel with 8 bundled watertight `.glb` heroes, 6 `skill_madi_*` AI tools, KO/EN `naia-app:locale` sync, and in-browser binary `.GLB` export ([NAIA Storefront](https://dev.naia.land/ko/apps#app-lab.ludex.yeoul-madi-studio)).
+
 ## Install
 
 The Git URL install is wired as a shell-side Tauri command (`panel_install` —
