@@ -7,19 +7,30 @@
  * Then register handlers for the tools you declared in panel.json:
  *   NaiaPanel.onTool("skill_my_tool", (args) => "result string");
  *
- * Protocol (see GenericInstalledPanel.tsx):
+ * Protocol (see GenericInstalledPanel.tsx & docs/app-store-protocol.md):
  *   Shell → panel : { type: "naia-tool-call", id, tool, args }
  *   panel → Shell : { type: "naia-tool-result", id, result?, error? }
+ *   Shell → panel : { type: "naia-app:locale", locale }
  *
  * The handler may be sync or async and should return a string (or JSON-able
  * value). Whatever you return is handed back to the AI as the tool output.
  */
 (function () {
   const handlers = new Map();
+  const localeListeners = new Set();
 
   window.addEventListener("message", async (e) => {
     const d = e.data;
-    if (!d || typeof d !== "object" || d.type !== "naia-tool-call") return;
+    if (!d || typeof d !== "object") return;
+
+    if (d.type === "naia-app:locale" && typeof d.locale === "string") {
+      for (const fn of localeListeners) {
+        try { fn(d.locale); } catch (_) {}
+      }
+      return;
+    }
+
+    if (d.type !== "naia-tool-call") return;
 
     const fn = handlers.get(d.tool);
     let result;
@@ -31,10 +42,12 @@
       error = err instanceof Error ? err.message : String(err);
     }
 
-    // Reply to the loader (parent window) using its own origin.
+    // Reply to the loader (parent window); fall back to "*" inside opaque
+    // sandboxed iframes where e.origin is the string "null".
     const source = e.source;
     if (source && typeof source.postMessage === "function") {
-      source.postMessage({ type: "naia-tool-result", id: d.id, result, error }, e.origin);
+      const targetOrigin = e.origin && e.origin !== "null" ? e.origin : "*";
+      source.postMessage({ type: "naia-tool-result", id: d.id, result, error }, targetOrigin);
     }
   });
 
@@ -48,6 +61,11 @@
     onTool(name, fn) {
       handlers.set(name, fn);
       return () => handlers.delete(name);
+    },
+    /** Listen for host shell locale updates (`naia-app:locale`). Returns an unregister function. */
+    onLocale(fn) {
+      localeListeners.add(fn);
+      return () => localeListeners.delete(fn);
     },
     pushContext,
   };
